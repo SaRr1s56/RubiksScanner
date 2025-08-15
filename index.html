@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<title>Rubik Cube Scanner Mobile</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  body { display: flex; flex-direction: column; align-items: center; font-family: Arial; margin:0; padding:0; }
+  h1 { text-align:center; margin-top:20px; }
+  video, canvas { border: 2px solid black; margin-top: 20px; width: 90vw; height: auto; }
+</style>
+</head>
+<body>
+<h1>Rubik Cube Scanner</h1>
+<video id="video" autoplay playsinline></video>
+<canvas id="canvas"></canvas>
+
+<script>
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+// Πρόσβαση στην κάμερα κινητού
+navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+.then(stream => { video.srcObject = stream; })
+.catch(err => { alert("Κάμερα δεν βρέθηκε: " + err); });
+
+// Ορισμός βασικών χρωμάτων κύβου (RGB)
+const COLORS = {
+    white: [255,255,255],
+    yellow: [255,255,0],
+    red: [255,0,0],
+    orange: [255,165,0],
+    blue: [0,0,255],
+    green: [0,128,0]
+};
+
+// Ανίχνευση πιο κοντινού χρώματος
+function detectColor(r, g, b){
+    let minDist = Infinity;
+    let detected = "unknown";
+    for(const [name, [cr,cg,cb]] of Object.entries(COLORS)){
+        const dist = Math.sqrt((r-cr)**2 + (g-cg)**2 + (b-cb)**2);
+        if(dist < minDist){
+            minDist = dist;
+            detected = name;
+        }
+    }
+    return detected;
+}
+
+function processFrame(){
+    if(video.videoWidth === 0 || video.videoHeight === 0){
+        requestAnimationFrame(processFrame);
+        return;
+    }
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    ctx.drawImage(video,0,0,canvas.width,canvas.height);
+
+    const gridSize = Math.min(canvas.width, canvas.height) / 4; // Responsive μέγεθος
+    const startX = canvas.width/2 - gridSize*1.5;
+    const startY = canvas.height/2 - gridSize*1.5;
+
+    for(let i=0; i<3; i++){
+        for(let j=0; j<3; j++){
+            const x = startX + j*gridSize;
+            const y = startY + i*gridSize;
+            const imageData = ctx.getImageData(x, y, gridSize, gridSize);
+            const data = imageData.data;
+
+            let r=0,g=0,b=0;
+            const pixels = data.length/4;
+            for(let k=0;k<data.length;k+=4){
+                r += data[k];
+                g += data[k+1];
+                b += data[k+2];
+            }
+            r=Math.round(r/pixels);
+            g=Math.round(g/pixels);
+            b=Math.round(b/pixels);
+
+            const colorName = detectColor(r,g,b);
+            ctx.strokeStyle = "black";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, y, gridSize, gridSize);
+            ctx.fillStyle = "black";
+            ctx.font = `${Math.floor(gridSize/5)}px Arial`;
+            ctx.fillText(colorName, x+gridSize*0.1, y+gridSize*0.5);
+        }
+    }
+
+    requestAnimationFrame(processFrame);
+}
+
+video.addEventListener('play', ()=>processFrame());
+</script>
+</body>
+</html>
